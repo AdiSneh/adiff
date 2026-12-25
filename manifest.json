@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Chrome Extension",
+  "version": "1.12.0",
+  "description": "Collapse, expand, or mark as viewed the files in a GitHub diff whose path matches a regex, and mark files as viewed commit by commit or from the file tree. Also searches the diff by regex, including collapsed files.",
+  "minimum_chrome_version": "140",
+  "permissions": ["storage"],
+  "action": { "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": [
+        "diff-files.js",
+        "toggle-matching-files.js",
+        "diff-source.js",
+        "file-changes.js",
+        "viewed-marks.js",
+        "commit-viewed-buttons.js",
+        "pull-request-viewed.js",
+        "github-viewed-sync.js",
+        "file-tree-checkboxes.js",
+        "search-marks.js",
+        "diff-search.js",
+        "content.js"
+      ],
+      "css": ["viewed-icons.css", "commit-viewed-buttons.css", "github-viewed-sync.css", "file-tree-checkboxes.css", "diff-search.css"]
+    }
+  ]
+}
