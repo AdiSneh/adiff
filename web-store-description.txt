@@ -1,0 +1,11 @@
+Marking files as viewed:
+* Files can be marked as viewed on specific commits or commit ranges. Marking a file as viewed/unviewed propagates it to other commit ranges that already have that change (even when a file was marked as viewed scattered across different commits).
+* "Viewed" checkboxes appear on the file tree as well as their usual place in the code view.
+
+Operations by file path:
+* Enter a pattern matching file paths then collapse/expand/view/unview all the matching files (useful for collapsing files containing "test" for your first pass of the code, or for marking "/generated/" files as viewed).
+
+Enhanced search bar:
+* Searches the diff on collapsed files too, not just ones that are open and visible.
+* Matches regex (JS flavor; lookarounds work :)).
+* Searches just the code diff without the rest of the page to reduce clutter.

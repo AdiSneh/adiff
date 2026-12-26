@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Adiff: A PR Helper for GitHub",
+  "short_name": "Adiff",
+  "version": "1.12.0",
+  "description": "View or collapse files whose path matches a regex, mark files as viewed in commit ranges, search the diff by regex, and more.",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "minimum_chrome_version": "140",
+  "permissions": ["storage"],
+  "action": {
+  "default_title": "Adiff",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": [
+        "diff-files.js",
+        "toggle-matching-files.js",
+        "diff-source.js",
+        "file-changes.js",
+        "viewed-marks.js",
+        "commit-viewed-buttons.js",
+        "pull-request-viewed.js",
+        "github-viewed-sync.js",
+        "file-tree-checkboxes.js",
+        "search-marks.js",
+        "diff-search.js",
+        "content.js"
+      ],
+      "css": ["viewed-icons.css", "commit-viewed-buttons.css", "github-viewed-sync.css", "file-tree-checkboxes.css", "diff-search.css"]
+    }
+  ]
+}
