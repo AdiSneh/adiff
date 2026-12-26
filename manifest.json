@@ -1,11 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "GitHub Chrome Extension",
+  "name": "Adiff: A PR Helper for GitHub",
+  "short_name": "Adiff",
   "version": "1.12.0",
-  "description": "Collapse, expand, or mark as viewed the files in a GitHub diff whose path matches a regex, and mark files as viewed commit by commit or from the file tree. Also searches the diff by regex, including collapsed files.",
+  "description": "View or collapse files whose path matches a regex, mark files as viewed in commit ranges, search the diff by regex, and more.",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
   "minimum_chrome_version": "140",
   "permissions": ["storage"],
-  "action": { "default_popup": "popup.html" },
+  "action": {
+  "default_title": "Adiff",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
