@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Adiff: A PR Helper for GitHub",
   "short_name": "Adiff",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "description": "View or collapse files whose path matches a regex, mark files as viewed in commit ranges, search the diff by regex, and more.",
   "icons": {
     "16": "icon-16.png",
