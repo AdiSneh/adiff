@@ -184,3 +184,26 @@ button[aria-pressed="true"] svg {
   flex: none;
   width: 32px;
 }
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+footer button {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+footer button:hover {
+  background: none;
+  text-decoration: underline;
+}

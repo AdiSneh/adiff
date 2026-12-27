@@ -11,6 +11,12 @@ Requires Chrome 140 or later.
 3. Click **Load unpacked** and choose the unzipped folder, the one that contains `manifest.json`.
 4. Refresh any GitHub tabs that are already open.
 
+## Keyboard shortcut
+
+Press `Ctrl+Shift+F` (`Control+Shift+F` on Mac, not Command) to open the popup with the search field focused. To change it, click **Change** at the bottom of the popup, or open `chrome://extensions/shortcuts`.
+
+If the popup says "Not set", another extension probably uses the same shortcut, so choose a different one.
+
 ## Update
 
 1. Download the ZIP again and replace the contents of the same folder. If you cloned the repository, run `git pull` instead.

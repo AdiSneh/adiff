@@ -12,7 +12,7 @@
         <span id="pattern-hint">Empty matches every file</span>
       </div>
       <div class="query field">
-        <input id="pattern" placeholder="\.lock$|/generated/" autocomplete="off" spellcheck="false" aria-describedby="pattern-hint" autofocus />
+        <input id="pattern" placeholder="\.lock$|/generated/" autocomplete="off" spellcheck="false" aria-describedby="pattern-hint" />
         <button type="button" id="files-match-case" class="match-case" aria-pressed="false" aria-label="Match Case" title="Match Case">Aa</button>
         <button type="button" id="files-whole-word" class="whole-word" aria-pressed="false" aria-label="Match Whole Word" title="Match Whole Word">ab</button>
         <button type="button" id="files-use-regex" class="use-regex" aria-pressed="true" aria-label="Use Regular Expression" title="Use Regular Expression">.*</button>
@@ -44,7 +44,7 @@
       </div>
       <div class="search-bar">
         <div class="query field">
-          <input id="query" placeholder="TODO|FIXME" autocomplete="off" spellcheck="false" aria-describedby="query-hint" />
+          <input id="query" placeholder="TODO|FIXME" autocomplete="off" spellcheck="false" aria-describedby="query-hint" autofocus />
           <button type="button" id="match-case" class="match-case" aria-pressed="false" aria-label="Match Case" title="Match Case">Aa</button>
           <button type="button" id="whole-word" class="whole-word" aria-pressed="false" aria-label="Match Whole Word" title="Match Whole Word">ab</button>
           <button type="button" id="use-regex" class="use-regex" aria-pressed="true" aria-label="Use Regular Expression" title="Use Regular Expression">.*</button>
@@ -68,8 +68,13 @@
       </div>
       <output></output>
     </form>
+    <footer>
+      <span id="shortcut"></span>
+      <button type="button" id="change-shortcut" aria-label="Change keyboard shortcut">Change</button>
+    </footer>
     <script src="regex-toggles.js"></script>
     <script src="popup.js"></script>
     <script src="popup-search.js"></script>
+    <script src="popup-shortcut.js"></script>
   </body>
 </html>

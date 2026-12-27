@@ -10,6 +10,8 @@ let latestSearch;
 let pageConnection;
 
 queryInput.value = localStorage.getItem("query") ?? "";
+// Selected so that typing replaces the last search, as in the browser's own find bar.
+queryInput.select();
 setUpRegexToggles(searchForm, () => runSearch(0));
 setFileFilter(localStorage.getItem("file-filter") ?? "");
 
