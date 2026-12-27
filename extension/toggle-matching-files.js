@@ -2,6 +2,7 @@ const COLLAPSE_SETTING = { name: "collapse", findToggle: findCollapseToggle, isO
 const VIEWED_SETTING = { name: "viewed", findToggle: findViewedToggle, isOn: isViewed };
 const ACTIONS = {
   collapse: { setting: COLLAPSE_SETTING, shouldBeOn: true },
+  "collapse-viewed": { setting: COLLAPSE_SETTING, shouldBeOn: true, isViewedOnly: true },
   expand: { setting: COLLAPSE_SETTING, shouldBeOn: false },
   "mark-viewed": { setting: VIEWED_SETTING, shouldBeOn: true },
   "unmark-viewed": { setting: VIEWED_SETTING, shouldBeOn: false },
@@ -14,7 +15,7 @@ chrome.runtime.onMessage.addListener(({ pattern, isCaseSensitive, action }, _sen
   sendResponse(toggleMatchingFiles(regex, ACTIONS[action]));
 });
 
-function toggleMatchingFiles(regex, { setting, shouldBeOn }) {
+function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
   const pagePath = location.pathname;
   const handledPaths = new Set();
 
@@ -34,9 +35,10 @@ function toggleMatchingFiles(regex, { setting, shouldBeOn }) {
       observer.disconnect();
       return;
     }
-    for (const { path, toggle } of findRenderedFiles()) {
+    for (const { path, toggle, viewedToggle } of findRenderedFiles()) {
       if (handledPaths.has(path)) continue;
       handledPaths.add(path);
+      if (isViewedOnly && !isViewed(viewedToggle)) continue;
       if (regex.test(path) && setting.isOn(toggle) !== shouldBeOn) toggle.click();
     }
   }
@@ -71,7 +73,12 @@ function toggleMatchingFiles(regex, { setting, shouldBeOn }) {
 
   function findRenderedFiles() {
     return [...document.querySelectorAll(FILE_HEADERS)]
-      .map((header) => ({ path: readPath(header), toggle: setting.findToggle(header) }))
-      .filter(({ path, toggle }) => path && toggle);
+      .map((header) => ({
+        path: readPath(header),
+        toggle: setting.findToggle(header),
+        viewedToggle: findViewedToggle(header),
+      }))
+      .filter(({ path, toggle }) => path && toggle)
+      .filter(({ viewedToggle }) => viewedToggle || !isViewedOnly);
   }
 }
