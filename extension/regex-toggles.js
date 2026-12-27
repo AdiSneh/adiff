@@ -1,5 +1,5 @@
 function setUpRegexToggles(form, onChange) {
-  for (const toggle of form.querySelectorAll("[aria-pressed]")) {
+  for (const toggle of form.querySelectorAll(".query [aria-pressed]")) {
     toggle.ariaPressed = localStorage.getItem(toggle.id) ?? toggle.ariaPressed;
     toggle.addEventListener("click", () => {
       toggle.ariaPressed = String(toggle.ariaPressed !== "true");

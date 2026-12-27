@@ -3,17 +3,25 @@ const TYPING_DELAY_MS = 200;
 const searchForm = document.querySelector("#search");
 const queryInput = document.querySelector("#query");
 const searchStatus = searchForm.querySelector("output");
+const fileFilterToggles = searchForm.querySelectorAll(".file-filter button");
+let fileFilter;
 let typingTimer;
 let latestSearch;
 let pageConnection;
 
 queryInput.value = localStorage.getItem("query") ?? "";
 setUpRegexToggles(searchForm, () => runSearch(0));
+setFileFilter(localStorage.getItem("file-filter") ?? "");
 
-queryInput.addEventListener("input", () => {
-  clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => runSearch(0), TYPING_DELAY_MS);
-});
+queryInput.addEventListener("input", searchAfterTyping);
+patternInput.addEventListener("input", searchFilteredFiles);
+for (const toggle of fileFilterToggles) {
+  toggle.addEventListener("click", () => {
+    setFileFilter(toggle.value === fileFilter ? "" : toggle.value);
+    queryInput.focus();
+    runSearch(0);
+  });
+}
 queryInput.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
   event.preventDefault();
@@ -24,22 +32,44 @@ searchForm.addEventListener("submit", (event) => {
   runSearch(Number(event.submitter.value));
 });
 
+function setFileFilter(filter) {
+  fileFilter = filter;
+  localStorage.setItem("file-filter", filter);
+  for (const toggle of fileFilterToggles) toggle.ariaPressed = String(toggle.value === filter);
+}
+
+function searchAfterTyping() {
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => runSearch(0), TYPING_DELAY_MS);
+}
+
+function searchFilteredFiles() {
+  if (fileFilter && queryInput.value) searchAfterTyping();
+}
+
 async function runSearch(step) {
   clearTimeout(typingTimer);
   const currentSearch = Symbol();
   latestSearch = currentSearch;
   localStorage.setItem("query", queryInput.value);
-  let regex;
+  if (fileFilter) localStorage.setItem("pattern", patternInput.value);
+  let query;
   try {
-    regex = readRegex(searchForm);
+    query = { ...readRegex(searchForm), fileFilter: readFileFilter() };
   } catch (error) {
     searchStatus.value = error.message;
     return;
   }
   searchStatus.value = "Searching…";
   await connectToPage();
-  const result = await sendToTab({ ...regex, action: "search", step });
+  const result = await sendToTab({ ...query, action: "search", step });
   if (latestSearch === currentSearch) searchStatus.value = describeSearch(result);
+}
+
+// An empty Files pattern doesn't filter, since it would otherwise exclude every file.
+function readFileFilter() {
+  if (!fileFilter || !patternInput.value || !queryInput.value) return null;
+  return { ...readRegex(filesForm), isExcluding: fileFilter === "exclude" };
 }
 
 // Closing the popup drops this connection, which tells the page to clear its highlights.

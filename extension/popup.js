@@ -3,7 +3,7 @@ const patternInput = document.querySelector("#pattern");
 const filesStatus = filesForm.querySelector("output");
 
 patternInput.value = localStorage.getItem("pattern") ?? "";
-setUpRegexToggles(filesForm);
+setUpRegexToggles(filesForm, () => searchFilteredFiles());
 
 filesForm.addEventListener("submit", async (event) => {
   event.preventDefault();

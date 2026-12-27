@@ -159,10 +159,15 @@ output:not(:empty) {
   background: var(--surface-hover);
 }
 
+button[aria-pressed="true"],
 .query button[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
+}
+
+button[aria-pressed="true"] svg {
+  stroke: currentColor;
 }
 
 .whole-word {

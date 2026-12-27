@@ -21,20 +21,21 @@ chrome.runtime.onConnect.addListener((popup) => {
   popup.onDisconnect.addListener(clearSearch);
 });
 
-async function searchDiff({ pattern, isCaseSensitive, step }) {
-  if (pattern === "") {
+async function searchDiff({ step, ...query }) {
+  if (query.pattern === "") {
     clearSearch();
     return null;
   }
-  if (isSearching(pattern, isCaseSensitive)) {
+  const queryKey = JSON.stringify(query);
+  if (search?.queryKey === queryKey && search.pagePath === location.pathname) {
     search.index = (search.index + step + search.matches.length) % search.matches.length;
   } else {
     const startTop = findSearchStart();
     const request = Symbol();
     latestRequest = request;
-    const startedSearch = await startSearch(pattern, isCaseSensitive);
+    const startedSearch = await startSearch(query);
     if (latestRequest !== request) return null;
-    search = startedSearch;
+    search = { ...startedSearch, queryKey };
     search.index = findVisibleIndex(search, startTop) ?? findNextFileIndex(search);
   }
   const current = search;
@@ -46,14 +47,6 @@ async function searchDiff({ pattern, isCaseSensitive, step }) {
   await revealMatch(match, isStale);
   if (!isStale()) highlightMatches();
   return { count: current.matches.length, position: current.index + 1 };
-}
-
-function isSearching(pattern, isCaseSensitive) {
-  return (
-    search?.pattern === pattern &&
-    search.isCaseSensitive === isCaseSensitive &&
-    search.pagePath === location.pathname
-  );
 }
 
 function clearSearch() {
@@ -81,20 +74,19 @@ function findVisibleIndex({ matches, matchedAnchors }, startTop) {
   return matches.findIndex(({ anchors }) => anchors.includes(anchor));
 }
 
-async function startSearch(pattern, isCaseSensitive) {
+async function startSearch({ pattern, isCaseSensitive, fileFilter }) {
   const page = readDiffPage();
   if (!page) throw new Error("Open a pull request's changes to search them.");
   const pagePath = location.pathname;
   const regex = new RegExp(pattern, isCaseSensitive ? "g" : "gi");
   const files = await parseDiffLines(await loadDiff(page));
-  const matches = files.flatMap(({ diffId, lines }) =>
+  const searchedFiles = fileFilter ? filterFiles(files, fileFilter) : files;
+  const matches = searchedFiles.flatMap(({ diffId, lines }) =>
     lines.flatMap(({ anchors, text }) =>
       findRanges(regex, text).map((_range, occurrence) => ({ diffId, anchors, occurrence })),
     ),
   );
   return {
-    pattern,
-    isCaseSensitive,
     pagePath,
     regex,
     matches,
@@ -102,6 +94,11 @@ async function startSearch(pattern, isCaseSensitive) {
     matchedAnchors: new Set(matches.flatMap(({ anchors }) => anchors)),
     index: null,
   };
+}
+
+function filterFiles(files, { pattern, isCaseSensitive, isExcluding }) {
+  const regex = new RegExp(pattern, isCaseSensitive ? "" : "i");
+  return files.filter(({ path }) => regex.test(path) !== isExcluding);
 }
 
 function readDiffPage() {
@@ -117,7 +114,7 @@ function parseDiffLines(diff) {
   return Promise.all(
     splitDiffFiles(diff).map(async ({ path, hunks }) => {
       const diffId = await hashDiffId(path);
-      return { diffId, lines: hunks.flatMap((hunk) => parseHunk(diffId, hunk)) };
+      return { path, diffId, lines: hunks.flatMap((hunk) => parseHunk(diffId, hunk)) };
     }),
   );
 }
