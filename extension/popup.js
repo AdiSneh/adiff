@@ -20,6 +20,10 @@ async function applyToFiles(action) {
   localStorage.setItem("pattern", patternInput.value);
 
   const result = await sendToTab({ ...regex, action });
+  // Chrome reads the popup from disk right away, but runs the old page scripts until a reload.
+  if (result === undefined) {
+    return "Adiff was updated. Reload it in chrome://extensions, then refresh this page.";
+  }
   if (result.error) return result.error;
   return result ? "" : describeMissingToggles(action);
 }
