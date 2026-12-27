@@ -27,6 +27,12 @@ async function loadCommit(pagePath, match) {
   }
   if (!pagePath) return;
 
+  // Updating the extension cuts off the scripts in open tabs from its storage until the page reloads.
+  if (!chrome.runtime?.id) {
+    location.reload();
+    return;
+  }
+
   const [, repo, pullNumber, view, range] = match;
   const page = {
     repo,
