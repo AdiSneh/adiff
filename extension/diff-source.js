@@ -1,30 +1,45 @@
 const loadedDiffs = new Map();
 
 function loadDiff(page) {
-  const key = buildDiffUrls(page).join();
+  const key = buildDiffUrls(page, "diff").join();
   if (!loadedDiffs.has(key)) loadedDiffs.set(key, fetchDiff(page));
   return loadedDiffs.get(key);
 }
 
 function fetchDiff(page) {
-  return fetchFirstDiff(buildDiffUrls(page));
+  return fetchPageDiff(page, "diff");
 }
 
 function fetchPatches(page) {
-  return fetchFirstDiff(buildDiffUrls(page).map((url) => url.replace(/\.diff$/, ".patch")));
+  return fetchPageDiff(page, "patch");
 }
 
-function buildDiffUrls(page) {
-  return buildDiffPaths(page).map((path) => `/${page.repo}/${path}.diff`);
+async function fetchPageDiff(page, format) {
+  const diff = await fetchFirstDiff(buildDiffUrls(page, format));
+  const head = findPullRequestHead(page);
+  if (diff || !head) return diff;
+  // After a merge commit the base branch has every change, so compare with where it was before.
+  const base = await fetchBaseCommit(page);
+  return fetchFirstDiff([`/${page.repo}/compare/${base}...${head}.${format}`]);
 }
 
-function buildDiffPaths({ pullNumber, view, range }) {
-  const [start, end] = range?.split("..") ?? [];
-  if (!range) return buildPullRequestPaths(`refs/pull/${pullNumber}/head`);
-  // BASE..<sha> and files/<sha> show the whole pull request up to that commit.
-  if (start === "BASE") return buildPullRequestPaths(end);
-  if (view === "files" && !end) return buildPullRequestPaths(start);
-  return [end ? `compare/${range}` : `commit/${range}`];
+function buildDiffUrls(page, format) {
+  return buildDiffPaths(page).map((path) => `/${page.repo}/${path}.${format}`);
+}
+
+function buildDiffPaths(page) {
+  const head = findPullRequestHead(page);
+  if (head) return buildPullRequestPaths(head);
+  const { range } = page;
+  return [range.includes("..") ? `compare/${range}` : `commit/${range}`];
+}
+
+// Some pages show the whole pull request, or all of it up to a commit: BASE..<sha> and files/<sha>.
+function findPullRequestHead({ pullNumber, view, range }) {
+  if (!range) return `refs/pull/${pullNumber}/head`;
+  const [start, end] = range.split("..");
+  if (start === "BASE") return end;
+  return view === "files" && !end ? start : null;
 }
 
 // Without a base, GitHub compares with the default branch, which also works once the base is deleted.
@@ -32,6 +47,13 @@ function buildPullRequestPaths(head) {
   const baseLink = document.querySelector('a[data-component="BranchName"], .base-ref a');
   const base = baseLink?.pathname.match(/^\/[^/]+\/[^/]+\/tree\/(.+)$/)?.[1];
   return base ? [`compare/${base}...${head}`, `compare/${head}`] : [`compare/${head}`];
+}
+
+async function fetchBaseCommit({ repo, pullNumber }) {
+  const response = await fetch(`/${repo}/pull/${pullNumber}/commits`);
+  const commit = (await response.text()).match(/"baseSha":"([0-9a-f]{40})"/)?.[1];
+  if (!commit) throw new Error("Couldn't find this pull request's base commit.");
+  return commit;
 }
 
 async function fetchFirstDiff(urls) {
