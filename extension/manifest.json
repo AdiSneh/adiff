@@ -43,6 +43,7 @@
         "file-tree-checkboxes.js",
         "viewed-count.js",
         "search-marks.js",
+        "expanded-lines.js",
         "diff-search.js",
         "content.js"
       ],

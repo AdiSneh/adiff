@@ -81,7 +81,8 @@ async function startSearch({ pattern, isCaseSensitive, fileFilter }) {
   const regex = new RegExp(pattern, isCaseSensitive ? "g" : "gi");
   const files = await parseDiffLines(await loadDiff(page));
   const searchedFiles = fileFilter ? filterFiles(files, fileFilter) : files;
-  const matches = searchedFiles.flatMap(({ diffId, lines }) =>
+  recordShownLines();
+  const matches = searchedFiles.map(addExpandedLines).flatMap(({ diffId, lines }) =>
     lines.flatMap(({ anchors, text }) =>
       findRanges(regex, text).map((_range, occurrence) => ({ diffId, anchors, occurrence })),
     ),
