@@ -155,7 +155,7 @@ async function markUnrenderedFile(page, diffId, isNowViewed) {
   page.requestedStates.set(diffId, { shouldBeViewed: isNowViewed, isCorrection: true });
   page.viewedStates.set(diffId, isNowViewed);
 
-  // A file renamed without edits has no changes to save a mark for.
+  // A file missing from the diff has no changes to save a mark for.
   if (!page.changes.has(diffId)) {
     await deliverViewedMark(page, { diffId, path: page.paths.get(diffId), isNowViewed });
     return;

@@ -52,16 +52,23 @@ function splitChange(change, commitChanges) {
   const startIndex = commitChanges.findIndex((commitChange) => commitChange.startsWith(start));
   const endIndex = commitChanges.findLastIndex((commitChange) => commitChange.endsWith(end));
   const changes = startIndex === -1 ? [] : commitChanges.slice(startIndex, endIndex + 1);
-  const isConsecutive = changes.every(
-    (commitChange, i) => i === 0 || commitChange.startsWith(changes[i - 1].split("..")[1]),
+  const edits = changes.filter(isEdit);
+  const isConsecutive = edits.every(
+    (edit, i) => i === 0 || edit.startsWith(edits[i - 1].split("..")[1]),
   );
   return isConsecutive ? changes : [];
 }
 
+function isEdit(change) {
+  return change.includes("..");
+}
+
 // Merges and renames leave gaps between commits, so the page's whole diff then counts as one more change.
 function listChanges(pageChange, commitChanges) {
+  if (!isEdit(pageChange)) return [...new Set([...commitChanges, pageChange])];
   const [start, end] = pageChange.split("..");
-  const contents = [start, ...commitChanges.flatMap((change) => change.split("..")), end];
+  const edits = commitChanges.filter(isEdit);
+  const contents = [start, ...edits.flatMap((edit) => edit.split("..")), end];
   const hasGap = contents.some((content, i) => i % 2 === 0 && content !== contents[i + 1]);
   return [...new Set(hasGap ? [...commitChanges, pageChange] : commitChanges)];
 }
@@ -74,13 +81,20 @@ async function parseCommits(patches) {
   );
 }
 
-// A change is "<contents before>..<contents after>".
+// An edit is "<contents before>..<contents after>", and any other change is a hash of what it did.
 async function parseFiles(diff) {
   const entries = await Promise.all(
     splitDiffFiles(diff).map(async ({ header, path }) => {
       const [, start, end] = header.match(/^index ([0-9a-f]{7})[0-9a-f]*\.\.([0-9a-f]{7})/m) ?? [];
-      return [await hashDiffId(path), { path, change: start && `${start}..${end}` }];
+      const change = start ? `${start}..${end}` : await hashUneditedChange(header);
+      return [await hashDiffId(path), { path, change }];
     }),
   );
   return new Map(entries.filter(([, { change }]) => change));
+}
+
+// A file only renamed, copied, or given another mode has no contents listed in the diff.
+function hashUneditedChange(header) {
+  const details = header.match(/^(?:old mode|new mode|rename from|copy from) .+$/gm);
+  return details && hashText(details.join("\n"));
 }

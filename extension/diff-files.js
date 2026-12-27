@@ -39,8 +39,12 @@ function readDiffId(element) {
 }
 
 async function hashDiffId(path) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(path));
-  return `diff-${new Uint8Array(digest).toHex()}`;
+  return `diff-${await hashText(path)}`;
+}
+
+async function hashText(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new Uint8Array(digest).toHex();
 }
 
 function findHeader(diffId) {
