@@ -33,6 +33,7 @@
         "pull-request-viewed.js",
         "github-viewed-sync.js",
         "file-tree-checkboxes.js",
+        "viewed-count.js",
         "search-marks.js",
         "diff-search.js",
         "content.js"

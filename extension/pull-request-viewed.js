@@ -42,18 +42,20 @@ function loadPullRequest([, repo, pullNumber]) {
     pagePath: location.pathname,
     contentPrefix: buildContentPrefix(repo, pullNumber),
     latestLoading: loadLatestFiles({ repo, pullNumber }),
+    paths: new Map(),
     viewedStates: new Map(),
     requestedStates: new Map(),
     uncontrolledIds: new Set(),
   };
   const statesLoading = loadCurrentStates(location.href);
   statesLoading.then((states) => {
-    for (const [diffId, isViewedOnGitHub] of states) {
+    for (const [diffId, isViewedOnGitHub, path] of states) {
+      loading.paths.set(diffId, path);
       if (!loading.viewedStates.has(diffId)) loading.viewedStates.set(diffId, isViewedOnGitHub);
     }
     syncPage();
   }, console.warn);
-  correctGitHubButtons(loading, statesLoading).catch(console.warn);
+  loading.correcting = correctGitHubButtons(loading, statesLoading).catch(console.warn);
   return loading;
 }
 
@@ -130,7 +132,7 @@ async function fetchViewedStates(url) {
     });
   }
   return Promise.all(
-    files.map(async ({ path, markedAsViewed }) => [await hashDiffId(path), markedAsViewed]),
+    files.map(async ({ path, markedAsViewed }) => [await hashDiffId(path), markedAsViewed, path]),
   );
 }
 
@@ -146,6 +148,20 @@ function togglePullRequestViewed(diffId, treeLink) {
   const header = findHeader(diffId);
   if (header) applyRequestedState(diffId, findGitHubViewedToggle(header));
   else treeLink.click();
+}
+
+async function markUnrenderedFile(page, diffId, isNowViewed) {
+  if (page.viewedStates.get(diffId) === isNowViewed) return;
+  page.requestedStates.set(diffId, { shouldBeViewed: isNowViewed, isCorrection: true });
+  page.viewedStates.set(diffId, isNowViewed);
+
+  // A file renamed without edits has no changes to save a mark for.
+  if (!page.changes.has(diffId)) {
+    await deliverViewedMark(page, { diffId, path: page.paths.get(diffId), isNowViewed });
+    return;
+  }
+  await queueMarkChange(() => saveViewed(page, diffId, isNowViewed));
+  queueGitHubUpdate(page, diffId, isNowViewed);
 }
 
 function applyRequestedState(diffId, toggle) {

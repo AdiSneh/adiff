@@ -18,5 +18,6 @@ function syncPage() {
   syncPullRequest();
   syncCommitButtons();
   syncTreeCheckboxes();
+  syncViewedCount();
   syncSearch();
 }
