@@ -2,7 +2,8 @@ const CODE_LINES =
   '.blob-code-inner, .diff-text-inner, [data-diff-cell="text"] [data-diff-text-inner]';
 const MATCH_HIGHLIGHT = "github-chrome-extension-match";
 const CURRENT_HIGHLIGHT = "github-chrome-extension-current-match";
-const RENDER_TIMEOUT_MS = 5000;
+const CHECK_INTERVAL_MS = 50;
+const MAX_CHECKS = 100;
 const SETTLED_CHECKS = 5;
 const STICKY_HEADER_HEIGHT_PX = 120;
 
@@ -151,13 +152,14 @@ function findNextFileIndex({ matches, fileOrder }) {
 }
 
 async function revealMatch(match, isStale) {
-  const header = findHeader(match.diffId) ?? (await renderHeader(match.diffId, isStale));
+  const findOrRenderHeader = buildHeaderFinder(match.diffId);
+  const header = await waitFor(findOrRenderHeader, isStale);
   if (isStale()) return;
   if (!header) throw new Error("Found a match, but couldn't find its file on the page.");
 
   let hasRequestedDiff = false;
   const line = await waitFor(() => {
-    const currentHeader = findHeader(match.diffId);
+    const currentHeader = findOrRenderHeader();
     if (!currentHeader) return null;
     setCollapsed(currentHeader, false);
     const loadButton = hasRequestedDiff ? null : findLoadDiffButton(currentHeader);
@@ -171,20 +173,28 @@ async function revealMatch(match, isStale) {
     throw new Error("Found a match in this file, but couldn't find its line on the page to highlight it.");
   }
 
-  await scrollUntilSettled(match, isStale);
+  await scrollUntilSettled(() => findOrRenderHeader() && findCodeLine(match), isStale);
 }
 
-// Files that render during the jump push the line away, so keep centering it until it stays put.
-async function scrollUntilSettled(match, isStale) {
+// Files that render during the jump push the line away, and GitHub smoothly scrolls to the top after
+// a file tree click, so keep centering the line until it stays put.
+async function scrollUntilSettled(findLine, isStale) {
   let settledChecks = 0;
+  let settledTop = null;
   await waitFor(() => {
-    const line = findCodeLine(match);
-    if (line && isInView(line)) {
+    const line = findLine();
+    if (!line) {
+      settledChecks = 0;
+      return false;
+    }
+    const { top } = line.getBoundingClientRect();
+    if (isInView(line) && top === (settledTop ?? top)) {
       settledChecks += 1;
     } else {
       settledChecks = 0;
-      line?.scrollIntoView({ block: "center", behavior: "instant" });
+      line.scrollIntoView({ block: "center", behavior: "instant" });
     }
+    settledTop = line.getBoundingClientRect().top;
     return settledChecks === SETTLED_CHECKS;
   }, isStale);
 }
@@ -194,19 +204,29 @@ function isInView(line) {
   return top >= STICKY_HEADER_HEIGHT_PX && bottom <= window.innerHeight;
 }
 
-function renderHeader(diffId, isStale) {
+// GitHub only renders the files near the viewport, and can drop one that was there a moment ago.
+function buildHeaderFinder(diffId) {
+  let hasRequestedFile = false;
+  return () => {
+    const header = findHeader(diffId);
+    if (!header && !hasRequestedFile) requestFile(diffId);
+    hasRequestedFile = !header;
+    return header;
+  };
+}
+
+function requestFile(diffId) {
   const treeLink = document.querySelector(`[role="tree"] a[href$="#${diffId}"]`);
   if (treeLink) treeLink.click();
   else location.hash = diffId;
-  return waitFor(() => findHeader(diffId), isStale);
 }
 
+// Counts checks instead of time, so a page that's too busy to respond doesn't use up the wait.
 async function waitFor(find, isStale) {
-  const deadline = Date.now() + RENDER_TIMEOUT_MS;
-  while (Date.now() < deadline && !isStale()) {
+  for (let checks = 0; checks < MAX_CHECKS && !isStale(); checks += 1) {
     const found = find();
     if (found) return found;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, CHECK_INTERVAL_MS));
   }
   return null;
 }
