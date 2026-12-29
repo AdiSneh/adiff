@@ -1,13 +1,26 @@
+const ACTION_RESULTS = {
+  collapse: "collapsed",
+  expand: "expanded",
+  "mark-viewed": "marked as viewed",
+  "unmark-viewed": "unmarked",
+  "collapse-viewed": "collapsed",
+};
+
 const filesForm = document.querySelector("#files");
 const patternInput = document.querySelector("#pattern");
 const filesStatus = filesForm.querySelector("output");
+let latestAction;
 
 patternInput.value = localStorage.getItem("pattern") ?? "";
 setUpRegexToggles(filesForm, () => searchFilteredFiles());
 
 filesForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  filesStatus.value = await applyToFiles(event.submitter.value);
+  const currentAction = Symbol();
+  latestAction = currentAction;
+  filesStatus.value = "Working…";
+  const status = await applyToFiles(event.submitter.value);
+  if (latestAction === currentAction) filesStatus.value = status;
 });
 
 async function applyToFiles(action) {
@@ -21,11 +34,20 @@ async function applyToFiles(action) {
 
   const result = await sendToTab({ ...regex, action });
   // Chrome reads the popup from disk right away, but runs the old page scripts until a reload.
-  if (result === undefined) {
+  // Old scripts answer with a boolean, or not at all.
+  if (typeof result !== "object") {
     return "Adiff was updated. Reload it in chrome://extensions, then refresh this page.";
   }
-  if (result.error) return result.error;
-  return result ? "" : describeMissingToggles(action);
+  if (!result) return describeMissingToggles(action);
+  return result.error ?? describeResult(action, result);
+}
+
+function describeResult(action, { count, matchCount, isPartial }) {
+  if (matchCount === 0) return "No files match this pattern";
+  if (count === 0 && !isPartial) return "No matching files are viewed";
+  const noun = `${action === "collapse-viewed" ? "viewed " : ""}${count === 1 ? "file" : "files"}`;
+  const status = `${count} ${noun} ${ACTION_RESULTS[action]}`;
+  return isPartial ? `${status} so far, the rest will follow as you scroll` : status;
 }
 
 function describeMissingToggles(action) {

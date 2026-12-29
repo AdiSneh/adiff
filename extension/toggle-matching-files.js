@@ -12,23 +12,28 @@ const activeObservers = {};
 chrome.runtime.onMessage.addListener(({ pattern, isCaseSensitive, action }, _sender, sendResponse) => {
   if (!ACTIONS[action]) return;
   const regex = new RegExp(pattern, isCaseSensitive ? "" : "i");
-  sendResponse(toggleMatchingFiles(regex, ACTIONS[action]));
+  toggleMatchingFiles(regex, ACTIONS[action]).then(sendResponse, (error) =>
+    sendResponse({ error: error.message }),
+  );
+  return true;
 });
 
-function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
+// Returns how many files it applies to, or null when the page has nothing to toggle.
+async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
   const pagePath = location.pathname;
   const handledPaths = new Set();
+  const matchedPaths = new Set();
 
   activeObservers[setting.name]?.disconnect();
-  if (findRenderedFiles().length === 0) return false;
+  if (findRenderedFiles().length === 0) return null;
 
   // GitHub only renders the files near the viewport, so the rest are toggled as they appear.
   const observer = new MutationObserver(toggleNewFiles);
   activeObservers[setting.name] = observer;
   observer.observe(document.body, { childList: true, subtree: true });
   toggleNewFiles();
-  if (setting === VIEWED_SETTING) markUnrenderedFiles().catch(console.warn);
-  return true;
+  if (setting === VIEWED_SETTING) await markUnrenderedFiles().catch(console.warn);
+  return countFiles();
 
   function toggleNewFiles() {
     if (location.pathname !== pagePath) {
@@ -39,8 +44,28 @@ function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
       if (handledPaths.has(path)) continue;
       handledPaths.add(path);
       if (isViewedOnly && !isViewed(viewedToggle)) continue;
-      if (regex.test(path) && setting.isOn(toggle) !== shouldBeOn) toggle.click();
+      if (!regex.test(path)) continue;
+      matchedPaths.add(path);
+      if (setting.isOn(toggle) !== shouldBeOn) toggle.click();
     }
+  }
+
+  // Includes files that were already as requested. A partial count grows as more files render.
+  async function countFiles() {
+    const paths = await loadPagePaths().catch(console.warn);
+    const isViewedUnknown = isViewedOnly && countViewedFiles() === null;
+    if (!paths?.size || isViewedUnknown) return { count: matchedPaths.size, isPartial: true };
+
+    const matches = [...paths].filter(([, path]) => regex.test(path));
+    const count = matches.filter(isIncluded).length;
+    const isPartial = !isViewedOnly && count < matches.length;
+    return { count, matchCount: matches.length, isPartial };
+  }
+
+  function isIncluded([diffId, path]) {
+    if (matchedPaths.has(path)) return true;
+    if (setting === VIEWED_SETTING) return readViewedState(diffId) === shouldBeOn;
+    return !isViewedOnly || readViewedState(diffId);
   }
 
   // Viewed marks don't need a rendered file, unlike collapsing.
@@ -81,4 +106,13 @@ function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
       .filter(({ path, toggle }) => path && toggle)
       .filter(({ viewedToggle }) => viewedToggle || !isViewedOnly);
   }
+}
+
+// Every file on the page by its diff ID, including those GitHub hasn't rendered.
+async function loadPagePaths() {
+  if (pullRequest?.paths.size > 0) return pullRequest.paths;
+  const page = readDiffPage();
+  if (!page) return null;
+  const files = splitDiffFiles(await loadDiff(page));
+  return new Map(await Promise.all(files.map(async ({ path }) => [await hashDiffId(path), path])));
 }
