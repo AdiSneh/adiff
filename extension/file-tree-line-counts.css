@@ -1,0 +1,25 @@
+.file-tree-line-counts {
+  display: flex;
+  flex-shrink: 0;
+  align-self: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.file-tree-line-counts[data-added]::before {
+  content: attr(data-added);
+  color: var(--fgColor-success, #1a7f37);
+}
+
+.file-tree-line-counts[data-deleted]::after {
+  content: attr(data-deleted);
+  color: var(--fgColor-danger, #d1242f);
+}
+
+.ActionList-item-visual--trailing > .file-tree-line-counts {
+  margin-right: 8px;
+}

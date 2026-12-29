@@ -175,8 +175,12 @@ async function fetchLatestFiles(page) {
       return "";
     }),
   ]);
-  const [files, commits] = await Promise.all([parseFiles(diff), parseCommits(patches)]);
-  return { files, commits, changes: mapChanges(files, commits, commits) };
+  const [files, lineCounts, commits] = await Promise.all([
+    parseFiles(diff),
+    countChangedLines(diff),
+    parseCommits(patches),
+  ]);
+  return { files, lineCounts, commits, changes: mapChanges(files, commits, commits) };
 }
 
 // A push is most likely noticed after coming back to the tab.

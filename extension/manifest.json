@@ -41,13 +41,14 @@
         "pull-request-viewed.js",
         "github-viewed-sync.js",
         "file-tree-checkboxes.js",
+        "file-tree-line-counts.js",
         "viewed-count.js",
         "search-marks.js",
         "expanded-lines.js",
         "diff-search.js",
         "content.js"
       ],
-      "css": ["viewed-icons.css", "commit-viewed-buttons.css", "github-viewed-sync.css", "file-tree-checkboxes.css", "diff-search.css"]
+      "css": ["viewed-icons.css", "commit-viewed-buttons.css", "github-viewed-sync.css", "file-tree-checkboxes.css", "file-tree-line-counts.css", "diff-search.css"]
     }
   ]
 }

@@ -18,6 +18,7 @@ function syncPage() {
   syncPullRequest();
   syncCommitButtons();
   syncTreeCheckboxes();
+  syncLineCounts();
   syncViewedCount();
   recordShownLines();
   syncSearch();
