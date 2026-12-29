@@ -18,11 +18,12 @@ chrome.runtime.onMessage.addListener(({ pattern, isCaseSensitive, action }, _sen
   return true;
 });
 
-// Returns how many files it applies to, or null when the page has nothing to toggle.
+// Returns how many files it applies to and changed, or null when the page has nothing to toggle.
 async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
   const pagePath = location.pathname;
   const handledPaths = new Set();
   const matchedPaths = new Set();
+  const changedPaths = new Set();
 
   activeObservers[setting.name]?.disconnect();
   if (findRenderedFiles().length === 0) return null;
@@ -46,7 +47,9 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
       if (isViewedOnly && !isViewed(viewedToggle)) continue;
       if (!regex.test(path)) continue;
       matchedPaths.add(path);
-      if (setting.isOn(toggle) !== shouldBeOn) toggle.click();
+      if (setting.isOn(toggle) === shouldBeOn) continue;
+      changedPaths.add(path);
+      toggle.click();
     }
   }
 
@@ -57,9 +60,15 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
     if (!paths?.size || isViewedUnknown) return { count: matchedPaths.size, isPartial: true };
 
     const matches = [...paths].filter(([, path]) => regex.test(path));
-    const count = matches.filter(isIncluded).length;
-    const isPartial = !isViewedOnly && count < matches.length;
-    return { count, matchCount: matches.length, isPartial };
+    const included = matches.filter(isIncluded);
+    const isPartial = !isViewedOnly && included.length < matches.length;
+    // Only a rendered file shows whether it was collapsed, but every file's Viewed state is known.
+    const isChangeKnown =
+      setting === VIEWED_SETTING || included.every(([, path]) => matchedPaths.has(path));
+    const changedCount = isChangeKnown
+      ? included.filter(([, path]) => changedPaths.has(path)).length
+      : null;
+    return { count: included.length, matchCount: matches.length, changedCount, isPartial };
   }
 
   function isIncluded([diffId, path]) {
@@ -83,6 +92,8 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
     observer.disconnect();
     for (const [diffId, path] of page.paths) {
       if (handledPaths.has(path) || !regex.test(path)) continue;
+      if (page.viewedStates.get(diffId) === shouldBeOn) continue;
+      changedPaths.add(path);
       markUnrenderedFile(wholePage, diffId, shouldBeOn).catch(showUpdateNotice);
     }
     syncPage();
@@ -92,7 +103,9 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
     for (const diffId of commit.changes.keys()) {
       const path = commit.latest.files.get(diffId)?.path;
       if (!path || handledPaths.has(path) || !regex.test(path)) continue;
-      if (commit.viewedIds.has(diffId) !== shouldBeOn) toggleCommitViewed(diffId);
+      if (commit.viewedIds.has(diffId) === shouldBeOn) continue;
+      changedPaths.add(path);
+      toggleCommitViewed(diffId);
     }
   }
 

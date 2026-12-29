@@ -151,7 +151,6 @@ function togglePullRequestViewed(diffId, treeLink) {
 }
 
 async function markUnrenderedFile(page, diffId, isNowViewed) {
-  if (page.viewedStates.get(diffId) === isNowViewed) return;
   page.requestedStates.set(diffId, { shouldBeViewed: isNowViewed, isCorrection: true });
   page.viewedStates.set(diffId, isNowViewed);
 

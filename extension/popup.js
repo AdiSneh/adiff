@@ -42,12 +42,23 @@ async function applyToFiles(action) {
   return result.error ?? describeResult(action, result);
 }
 
-function describeResult(action, { count, matchCount, isPartial }) {
+function describeResult(action, { count, matchCount, changedCount, isPartial }) {
   if (matchCount === 0) return "No files match this pattern";
   if (count === 0 && !isPartial) return "No matching files are viewed";
-  const noun = `${action === "collapse-viewed" ? "viewed " : ""}${count === 1 ? "file" : "files"}`;
-  const status = `${count} ${noun} ${ACTION_RESULTS[action]}`;
-  return isPartial ? `${status} so far, the rest will follow as you scroll` : status;
+  const result = ACTION_RESULTS[action];
+  const isViewedOnly = action === "collapse-viewed";
+  const noun = count === 1 ? "file" : "files";
+  const total = `${count} ${isViewedOnly ? "viewed " : ""}${noun} ${result}`;
+  if (isPartial) return `${total} so far, the rest will follow as you scroll`;
+  // The page can't always tell how many files it changed.
+  if ((changedCount ?? count) === count) return total;
+
+  const matches = `${isViewedOnly ? "viewed" : "matching"} ${noun}`;
+  if (changedCount > 0) return `${changedCount} of ${count} ${matches} ${result}`;
+  const state = action === "mark-viewed" ? "viewed" : result;
+  return count === 1
+    ? `The ${matches} was already ${state}`
+    : `All ${count} ${matches} were already ${state}`;
 }
 
 function describeMissingToggles(action) {
