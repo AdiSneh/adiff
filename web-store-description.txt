@@ -10,4 +10,5 @@ Enhanced search bar:
 * Searches the diff on collapsed files too, not just ones that are open and visible.
 * Matches regex (JS flavor; lookarounds work :)).
 * Searches just the code diff without the rest of the page to reduce clutter.
+* Searches the text you selected on the page, if any, as soon as it opens.
 * Opens with Ctrl+Shift+F (Control+Shift+F on Mac); the shortcut is easy to change from the popup.

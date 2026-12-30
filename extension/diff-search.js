@@ -17,9 +17,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true;
 });
 
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message.action === "read-selection") sendResponse(readSelectedText());
+});
+
 chrome.runtime.onConnect.addListener((popup) => {
   popup.onDisconnect.addListener(clearSearch);
 });
+
+// Skips selections that span lines, because the diff is searched line by line.
+function readSelectedText() {
+  if (!readDiffPage()) return "";
+  const text = getSelection().toString().trim();
+  return text.includes("\n") ? "" : text;
+}
 
 async function searchDiff({ step, ...query }) {
   if (query.pattern === "") {
@@ -37,6 +48,8 @@ async function searchDiff({ step, ...query }) {
     if (latestRequest !== request) return null;
     search = { ...startedSearch, queryKey };
     search.index = findVisibleIndex(search, startTop) ?? findNextFileIndex(search);
+    // Otherwise the selection would cover the highlight, and replace the next search when the popup reopens.
+    if (findSelectedLine()) getSelection().empty();
   }
   const current = search;
   highlightMatches();
@@ -57,11 +70,17 @@ function clearSearch() {
   removeSearchMarks();
 }
 
-// Typing on refines the search from the current match, like Ctrl+F, instead of moving down the page.
+// Like Ctrl+F, starts from the selected text, and typing on refines the search from the current match
+// instead of moving down the page.
 function findSearchStart() {
   const currentMatch = search?.matches[search.index];
-  const currentLine = currentMatch && findCodeLine(currentMatch);
-  return currentLine?.getBoundingClientRect().top ?? 0;
+  const startLine = currentMatch ? findCodeLine(currentMatch) : findSelectedLine();
+  return startLine?.getBoundingClientRect().top ?? 0;
+}
+
+function findSelectedLine() {
+  const { isCollapsed, anchorNode } = getSelection();
+  return isCollapsed ? null : anchorNode.parentElement?.closest(CODE_LINES);
 }
 
 function findVisibleIndex({ matches, matchedAnchors }, startTop) {

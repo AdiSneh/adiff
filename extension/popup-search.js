@@ -14,6 +14,7 @@ queryInput.value = localStorage.getItem("query") ?? "";
 queryInput.select();
 setUpRegexToggles(searchForm, () => runSearch(0));
 setFileFilter(localStorage.getItem("file-filter") ?? "");
+searchSelectedText();
 
 queryInput.addEventListener("input", searchAfterTyping);
 patternInput.addEventListener("input", searchFilteredFiles);
@@ -33,6 +34,22 @@ searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSearch(Number(event.submitter.value));
 });
+
+async function searchSelectedText() {
+  const savedQuery = queryInput.value;
+  const text = await sendToTab({ action: "read-selection" });
+  const hasTyped = queryInput.value !== savedQuery;
+  // Pages without the content script answer with an error object.
+  if (!text || typeof text !== "string" || hasTyped) return;
+  queryInput.value = isOn(searchForm, "use-regex") ? escapeRegex(text) : text;
+  queryInput.select();
+  runSearch(0);
+}
+
+// RegExp.escape also escapes letters and spaces, which would be unreadable in the search field.
+function escapeRegex(text) {
+  return text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+}
 
 function setFileFilter(filter) {
   fileFilter = filter;

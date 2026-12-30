@@ -1,13 +1,13 @@
 # Privacy Policy
 
 **Extension:** GitHub Chrome Extension
-**Last updated:** December 26, 2026
+**Last updated:** December 30, 2026
 
 This extension adds features for reviewing GitHub pull requests and other diffs. It has no servers, analytics, or ads. The developer doesn't receive any of your data.
 
 ## What the extension reads
 
-On github.com, the extension reads the content it needs to work: diffs, file paths, commits, and which files you've marked as viewed. It also checks whether you're signed in to GitHub, but doesn't store your username.
+On github.com, the extension reads the content it needs to work: diffs, file paths, commits, text you select to search for, and which files you've marked as viewed. It also checks whether you're signed in to GitHub, but doesn't store your username.
 
 ## What the extension stores
 
