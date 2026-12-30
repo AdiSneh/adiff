@@ -4,7 +4,7 @@ Marking files as viewed:
 
 Operations by file path:
 * Enter a pattern matching file paths then collapse/expand/view/unview all the matching files (useful for collapsing files containing "test" for your first pass of the code, or for marking "/generated/" files as viewed).
-* Collapse all the files you already marked as viewed with one click.
+* Collapse all the files you already marked as viewed, or expand all the ones you haven't, with one click.
 
 Enhanced search bar:
 * Searches the diff on collapsed files too, not just ones that are open and visible.

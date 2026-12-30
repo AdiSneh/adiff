@@ -1,13 +1,14 @@
-const COLLAPSE_SETTING = { name: "collapse", findToggle: findCollapseToggle, isOn: isCollapsed };
-const VIEWED_SETTING = { name: "viewed", findToggle: findViewedToggle, isOn: isViewed };
+const COLLAPSE_SETTING = { findToggle: findCollapseToggle, isOn: isCollapsed };
+const VIEWED_SETTING = { findToggle: findViewedToggle, isOn: isViewed };
 const ACTIONS = {
   collapse: { setting: COLLAPSE_SETTING, shouldBeOn: true },
-  "collapse-viewed": { setting: COLLAPSE_SETTING, shouldBeOn: true, isViewedOnly: true },
+  "collapse-viewed": { setting: COLLAPSE_SETTING, shouldBeOn: true, onlyIfViewed: true },
   expand: { setting: COLLAPSE_SETTING, shouldBeOn: false },
+  "expand-unviewed": { setting: COLLAPSE_SETTING, shouldBeOn: false, onlyIfViewed: false },
   "mark-viewed": { setting: VIEWED_SETTING, shouldBeOn: true },
   "unmark-viewed": { setting: VIEWED_SETTING, shouldBeOn: false },
 };
-const activeObservers = {};
+let activeRuns = [];
 
 chrome.runtime.onMessage.addListener(({ pattern, isCaseSensitive, action }, _sender, sendResponse) => {
   if (!ACTIONS[action]) return;
@@ -19,24 +20,32 @@ chrome.runtime.onMessage.addListener(({ pattern, isCaseSensitive, action }, _sen
 });
 
 // Returns how many files it applies to and changed, or null when the page has nothing to toggle.
-async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly }) {
+async function toggleMatchingFiles(regex, { setting, shouldBeOn, onlyIfViewed }) {
   const pagePath = location.pathname;
+  const isFilteredByViewed = onlyIfViewed !== undefined;
   const handledPaths = new Set();
   const matchedPaths = new Set();
   const changedPaths = new Set();
 
-  activeObservers[setting.name]?.disconnect();
+  // Collapse Viewed and Expand Unviewed never touch the same file, so neither cancels the other.
+  const isOpposite = (run) => isFilteredByViewed && run.onlyIfViewed === !onlyIfViewed;
+  const supersededRuns = activeRuns.filter((run) => run.setting === setting && !isOpposite(run));
+  for (const run of supersededRuns) run.observer.disconnect();
+  activeRuns = activeRuns.filter((run) => !supersededRuns.includes(run));
   if (findRenderedFiles().length === 0) return null;
 
   // GitHub only renders the files near the viewport, so the rest are toggled as they appear.
-  const observer = new MutationObserver(toggleNewFiles);
-  activeObservers[setting.name] = observer;
+  // Correcting a new file's Viewed button also collapses or expands it, a microtask later.
+  const observer = new MutationObserver(() => queueMicrotask(toggleNewFiles));
+  const currentRun = { setting, onlyIfViewed, observer };
+  activeRuns.push(currentRun);
   observer.observe(document.body, { childList: true, subtree: true });
   toggleNewFiles();
   if (setting === VIEWED_SETTING) await markUnrenderedFiles().catch(console.warn);
   return countFiles();
 
   function toggleNewFiles() {
+    if (!activeRuns.includes(currentRun)) return;
     if (location.pathname !== pagePath) {
       observer.disconnect();
       return;
@@ -44,7 +53,7 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
     for (const { path, toggle, viewedToggle } of findRenderedFiles()) {
       if (handledPaths.has(path)) continue;
       handledPaths.add(path);
-      if (isViewedOnly && !isViewed(viewedToggle)) continue;
+      if (isFilteredByViewed && isViewed(viewedToggle) !== onlyIfViewed) continue;
       if (!regex.test(path)) continue;
       matchedPaths.add(path);
       if (setting.isOn(toggle) === shouldBeOn) continue;
@@ -56,12 +65,12 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
   // Includes files that were already as requested. A partial count grows as more files render.
   async function countFiles() {
     const paths = await loadPagePaths().catch(console.warn);
-    const isViewedUnknown = isViewedOnly && countViewedFiles() === null;
+    const isViewedUnknown = isFilteredByViewed && countViewedFiles() === null;
     if (!paths?.size || isViewedUnknown) return { count: matchedPaths.size, isPartial: true };
 
     const matches = [...paths].filter(([, path]) => regex.test(path));
     const included = matches.filter(isIncluded);
-    const isPartial = !isViewedOnly && included.length < matches.length;
+    const isPartial = !isFilteredByViewed && included.length < matches.length;
     // Only a rendered file shows whether it was collapsed, but every file's Viewed state is known.
     const isChangeKnown =
       setting === VIEWED_SETTING || included.every(([, path]) => matchedPaths.has(path));
@@ -74,7 +83,7 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
   function isIncluded([diffId, path]) {
     if (matchedPaths.has(path)) return true;
     if (setting === VIEWED_SETTING) return readViewedState(diffId) === shouldBeOn;
-    return !isViewedOnly || readViewedState(diffId);
+    return !isFilteredByViewed || readViewedState(diffId) === onlyIfViewed;
   }
 
   // Viewed marks don't need a rendered file, unlike collapsing.
@@ -85,7 +94,7 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
     const page = pullRequest;
     await page.correcting;
     const wholePage = buildWholePage(page, await page.latestLoading);
-    const isSuperseded = activeObservers[setting.name] !== observer || pullRequest !== page;
+    const isSuperseded = !activeRuns.includes(currentRun) || pullRequest !== page;
     if (isSuperseded || page.paths.size === 0) return;
 
     // From here on, syncPullRequest toggles these files as they appear.
@@ -117,7 +126,7 @@ async function toggleMatchingFiles(regex, { setting, shouldBeOn, isViewedOnly })
         viewedToggle: findViewedToggle(header),
       }))
       .filter(({ path, toggle }) => path && toggle)
-      .filter(({ viewedToggle }) => viewedToggle || !isViewedOnly);
+      .filter(({ viewedToggle }) => viewedToggle || !isFilteredByViewed);
   }
 }
 

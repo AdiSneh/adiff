@@ -4,7 +4,9 @@ const ACTION_RESULTS = {
   "mark-viewed": "marked as viewed",
   "unmark-viewed": "unmarked",
   "collapse-viewed": "collapsed",
+  "expand-unviewed": "expanded",
 };
+const VIEWED_FILTERS = { "collapse-viewed": "viewed", "expand-unviewed": "unviewed" };
 
 const filesForm = document.querySelector("#files");
 const patternInput = document.querySelector("#pattern");
@@ -44,16 +46,18 @@ async function applyToFiles(action) {
 
 function describeResult(action, { count, matchCount, changedCount, isPartial }) {
   if (matchCount === 0) return "No files match this pattern";
-  if (count === 0 && !isPartial) return "No matching files are viewed";
+  const filter = VIEWED_FILTERS[action];
+  if (count === 0 && !isPartial) {
+    return filter === "unviewed" ? "All matching files are viewed" : "No matching files are viewed";
+  }
   const result = ACTION_RESULTS[action];
-  const isViewedOnly = action === "collapse-viewed";
   const noun = count === 1 ? "file" : "files";
-  const total = `${count} ${isViewedOnly ? "viewed " : ""}${noun} ${result}`;
+  const total = `${count} ${filter ? `${filter} ` : ""}${noun} ${result}`;
   if (isPartial) return `${total} so far, the rest will follow as you scroll`;
   // The page can't always tell how many files it changed.
   if ((changedCount ?? count) === count) return total;
 
-  const matches = `${isViewedOnly ? "viewed" : "matching"} ${noun}`;
+  const matches = `${filter ?? "matching"} ${noun}`;
   if (changedCount > 0) return `${changedCount} of ${count} ${matches} ${result}`;
   const state = action === "mark-viewed" ? "viewed" : result;
   return count === 1
@@ -62,7 +66,7 @@ function describeResult(action, { count, matchCount, changedCount, isPartial }) 
 }
 
 function describeMissingToggles(action) {
-  return action.endsWith("-viewed")
+  return /-(un)?viewed$/.test(action)
     ? "No Viewed checkboxes found. Open a pull request's files while signed in."
     : "No changed files found on this page.";
 }
