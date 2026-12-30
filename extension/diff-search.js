@@ -92,6 +92,7 @@ async function startSearch({ pattern, isCaseSensitive, fileFilter }) {
     regex,
     matches,
     fileOrder: files.map(({ diffId }) => diffId),
+    searchedDiffIds: new Set(searchedFiles.map(({ diffId }) => diffId)),
     matchedAnchors: new Set(matches.flatMap(({ anchors }) => anchors)),
     index: null,
   };
@@ -269,9 +270,8 @@ function highlightMatches() {
   const matchRanges = [];
   const currentRanges = [];
   const marks = [];
-  for (const line of document.querySelectorAll(CODE_LINES)) {
+  for (const line of findSearchedLines(search)) {
     const anchor = readLineAnchor(line);
-    if (!search.matchedAnchors.has(anchor)) continue;
     findRanges(search.regex, line.textContent).forEach((range, occurrence) => {
       const isCurrent =
         currentMatch?.anchors.includes(anchor) && currentMatch.occurrence === occurrence;
@@ -284,6 +284,19 @@ function highlightMatches() {
   CSS.highlights.set(MATCH_HIGHLIGHT, new Highlight(...matchRanges));
   CSS.highlights.set(CURRENT_HIGHLIGHT, new Highlight(...currentRanges));
   drawSearchMarks(marks);
+}
+
+// Includes lines that aren't counted as matches: the "@@" ones, which have no line number, and the ones
+// that appeared after the search.
+function findSearchedLines({ searchedDiffIds }) {
+  return [...document.getElementsByTagName("table")].flatMap((table) => {
+    // A suggested change in a review comment has its own table inside the file's.
+    const lines = [...table.querySelectorAll(CODE_LINES)].filter(
+      (line) => line.closest("table") === table,
+    );
+    const [diffId] = lines.map(readLineAnchor).find(Boolean)?.split(/[LR]/) ?? [];
+    return searchedDiffIds.has(diffId) ? lines : [];
+  });
 }
 
 function createTextRange(line, { start, end }) {
