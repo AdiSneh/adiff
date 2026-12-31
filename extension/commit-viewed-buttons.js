@@ -98,12 +98,14 @@ async function movePageMarks(page) {
   }
 }
 
-// Before 1.12.0, a mark on a range was saved as one change.
+// Before 1.12.0, a mark on a range was saved as one change. A commit's own change can look like one
+// too, when earlier commits changed the file and then reverted it.
 async function splitRangeMarks({ contentPrefix, latest }) {
   if (!latest) return;
   const keys = [...(await loadStoredKeys())].filter((key) => key.startsWith(contentPrefix));
   for (const key of keys) {
     const [diffId, change] = key.slice(contentPrefix.length).split("@");
+    if (latest.changes.get(diffId)?.includes(change)) continue;
     const changes = splitChange(change, listCommitChanges(latest.commits, diffId));
     if (changes.length < 2) continue;
     await chrome.storage.local.set(
